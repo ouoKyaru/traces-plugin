@@ -4,15 +4,19 @@ Paper **26.4** 서버 플러그인 — 발자국과 시체.
 
 ## 설치
 
-[최신 릴리스](https://github.com/ouoKyaru/traces-plugin/releases/latest)에서 `Traces-x.y.z.jar`를 받아 서버의 `plugins` 폴더에 넣고 서버를 다시 켭니다.
-한 번 설치하면 새 버전은 플러그인이 스스로 받아 두고, 서버를 다시 켤 때 적용됩니다.
+[최신 릴리스](https://github.com/ouoKyaru/traces-plugin/releases/latest)에서 **`Traces.jar`만** 받아 서버의 `plugins` 폴더에 넣고 서버를 다시 켭니다(예전 `Traces-1.x.x.jar`는 지움).
+`traces.module`, `manifest.json`은 자동 업데이트용이라 받지 않아도 됩니다.
+
+한 번 설치하면 새 버전은 **서버를 끄지 않고 바로 적용**됩니다. 5분마다 이 저장소를 확인해 새 기능 모듈을 받아,
+열린 시체 창을 닫고 데이터를 저장한 뒤 그 자리에서 갈아 끼웁니다(시체·물건·발자국은 그대로 이어짐).
 
 ## 기능
 
 - **발자국**: 걸으면 바닥에 발자국이 남고 30분에 걸쳐 흐려집니다. 비(눈)를 맞으면 5분 안에 사라집니다(지붕 아래는 그대로). 바닥 재질마다 색과 진하기가 다릅니다.
 - **시체**: 죽은 자리에 그 플레이어의 모습으로 누운 시체가 남습니다. 우클릭하면 사인·죽인 사람·죽은 때와 함께 그 사람의 물건이 원래 칸 그대로 나오고, 가져갈 수 있습니다.
 - **부패**: 3시간 동안 신선함 → 부패 시작(파리) → 심한 부패(얼굴이 해골로) → 해골 → 부식(뼈가 하나씩 바스러짐) → 사라짐. 남은 물건은 그 자리에 떨어집니다.
-- **자동 업데이트**: 30분마다 이 저장소의 최신 릴리스를 확인해 `plugins/update`에 받아 둡니다.
+- **발자국 박자**: 다리가 앞으로 뻗어 땅을 딛는 순간마다 한 발씩 찍힙니다(점프 뒤 착지는 두 발).
+- **실시간 업데이트**: 기본 파일(`Traces.jar`)이 기능 모듈을 서버가 켜진 채로 갈아 끼웁니다.
 
 ## 명령 (OP)
 
@@ -24,8 +28,9 @@ Paper **26.4** 서버 플러그인 — 발자국과 시체.
 | `/흔적 업데이트` | 새 버전을 바로 확인해 받기 |
 | `/흔적 발자국지우기`, `/흔적 다시읽기` | 발자국 모두 지우기, 설정 다시 읽기 |
 
-설정은 `plugins/Traces/config.yml`. `update.restart-when-empty: true`로 두면 새 버전을 받은 뒤 서버에 아무도 없을 때 서버를 다시 켜서 바로 적용합니다(호스팅의 자동 재시작이나 restart-script가 있어야 함).
+설정은 `plugins/Traces/config.yml`(`update.check-minutes`로 확인 간격).
 
 ## 빌드
 
-JDK 25 + Gradle 9: `gradle build`
+`JDK=<jdk25/bin> LIBS=<paper-api 등 jar 폴더> ./build.sh` → `build/Traces.jar`, `build/traces.module`, `build/manifest.json`.
+릴리스에는 이 세 파일을 `Traces.jar`부터 붙입니다. 기본 파일↔모듈 약속(`TracesModule`)을 바꿀 때만 `BOOT_API`를 올립니다(그때만 재시작 필요).
