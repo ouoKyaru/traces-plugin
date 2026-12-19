@@ -155,14 +155,11 @@ public final class TracesPlugin implements TracesModule {
 
     @Override
     public boolean command(CommandSender sender, String label, String[] args) {
-        String sub = args.length == 0 ? "정보" : args[0];
-        switch (sub) {
-            case "정보", "info" -> {
-                sender.sendMessage(msg("발자국 " + footprints.count() + "개, 시체 " + corpses.count() + "구"));
-                sender.sendMessage(msg("/" + label + " 시험시체 — 내 자리에 시험용 시체를 만든다"));
-                sender.sendMessage(msg("/" + label + " 시간 <분> — 주변 32블록의 시체와 발자국 시간을 빨리 감는다"));
-                sender.sendMessage(msg("/" + label + " 발자국지우기 · 다시읽기"));
-            }
+        if (args.length == 0) {
+            help(sender, label);
+            return true;
+        }
+        switch (args[0]) {
             case "시험시체", "testcorpse" -> {
                 if (!(sender instanceof Player p)) {
                     sender.sendMessage(msg("게임 안에서만 쓸 수 있습니다."));
@@ -203,14 +200,20 @@ public final class TracesPlugin implements TracesModule {
                 corpses.readConfig();
                 sender.sendMessage(msg("설정을 다시 읽었습니다."));
             }
-            default -> sender.sendMessage(msg("모르는 명령입니다. /" + label + " 정보"));
+            default -> help(sender, label);
         }
         return true;
     }
 
+    private static void help(CommandSender sender, String label) {
+        sender.sendMessage(msg("/" + label + " 시험시체 — 내 자리에 시험용 시체를 만든다"));
+        sender.sendMessage(msg("/" + label + " 시간 <분> — 주변 32블록의 시체와 발자국 시간을 빨리 감는다"));
+        sender.sendMessage(msg("/" + label + " 발자국지우기 · 다시읽기"));
+    }
+
     @Override
     public List<String> tab(CommandSender sender, String[] args) {
-        if (args.length == 1) return List.of("정보", "시험시체", "시간", "발자국지우기", "다시읽기");
+        if (args.length == 1) return List.of("시험시체", "시간", "발자국지우기", "다시읽기");
         return List.of();
     }
 }
