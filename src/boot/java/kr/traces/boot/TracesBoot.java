@@ -27,7 +27,7 @@ import java.util.zip.ZipEntry;
 public final class TracesBoot extends JavaPlugin {
 
     /** 기본 파일 ↔ 모듈 약속(TracesModule)의 판. 이것이 바뀔 때만 기본 파일을 재시작으로 바꾼다. */
-    public static final int BOOT_API = 1;
+    public static final int BOOT_API = 2;
 
     private File modulesDir;
     private URLClassLoader loader;
@@ -190,17 +190,7 @@ public final class TracesBoot extends JavaPlugin {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        String sub = args.length == 0 ? "정보" : args[0];
-        if (sub.equals("업데이트") || sub.equals("update")) {
-            sender.sendMessage(msg("업데이트를 확인합니다…"));
-            getServer().getScheduler().runTaskAsynchronously(this, () -> updater.check(sender));
-            return true;
-        }
-        if (sub.equals("정보") || sub.equals("info")) {
-            sender.sendMessage(msg("기본 파일 " + getPluginMeta().getVersion() + ", 모듈 " + (moduleVersion == null ? "없음" : moduleVersion)
-                    + " — 새 모듈은 서버를 끄지 않고 바로 적용됩니다."));
-            sender.sendMessage(msg("/" + label + " 업데이트 — 새 버전을 바로 확인해 적용"));
-        }
+        // 업데이트는 스스로 확인하므로 명령이 없다(정보 · 업데이트 명령은 주인 요청으로 뺌)
         if (module == null) {
             sender.sendMessage(msg("모듈이 켜져 있지 않습니다."));
             return true;
@@ -210,8 +200,6 @@ public final class TracesBoot extends JavaPlugin {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        List<String> out = new ArrayList<>(module == null ? List.of() : module.tab(sender, args));
-        if (args.length == 1 && !out.contains("업데이트")) out.add("업데이트");
-        return out;
+        return new ArrayList<>(module == null ? List.of() : module.tab(sender, args));
     }
 }
