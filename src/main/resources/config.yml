@@ -1,0 +1,48 @@
+# 흔적(Traces) 설정 — 시간은 서버가 켜져 있는 동안만 흐릅니다.
+
+footprints:
+  enabled: true
+  # 발자국 사이 거리(블록)
+  stride: 0.85
+  # 맑은 날 완전히 사라지기까지(분)
+  fade-minutes: 30
+  # 비(또는 눈)를 맞는 발자국이 완전히 사라지기까지(분) — 지붕 아래는 맑은 날과 같음
+  rain-fade-minutes: 5
+  # 한 사람이 남길 수 있는 발자국 수(넘으면 가장 오래된 것부터 지움)
+  max-per-player: 500
+  # 서버 전체 발자국 수
+  max-total: 5000
+  # 보이는 거리 배율(1.0 = 약 64블록)
+  view-range: 0.6
+  # 발자국을 남기지 않을 세계
+  disabled-worlds: []
+
+corpses:
+  enabled: true
+  # 시체가 남아 있는 시간(분). 이 안에 해골이 되고 부식되어 사라짐
+  lifetime-minutes: 180
+  # 각 단계가 시작되는 때(분)
+  stages:
+    decaying: 30     # 부패 시작 — 파리가 꼬임
+    rotting: 75      # 심한 부패 — 살이 떨어져 나가고 얼굴이 해골로
+    skeleton: 110    # 해골
+    crumbling: 150   # 부식 — 뼈가 하나씩 바스러짐
+  # 완전히 사라질 때 남은 물건을 그 자리에 떨어뜨림(false면 물건도 함께 사라짐)
+  drop-items-on-decay: true
+  # 서버 전체 시체 수(넘으면 가장 오래된 시체부터 사라짐)
+  max-total: 200
+  disabled-worlds: []
+
+update:
+  # 새 버전을 스스로 확인해 받아 둔다(plugins/update 폴더 → 서버를 다시 켜면 적용)
+  enabled: true
+  # GitHub 저장소 "주인/저장소" — 최신 릴리스의 태그(예: v1.2.0)를 버전으로 보고, 첨부한 .jar를 받음
+  # 비워 두면 공식 배포 저장소에서 받음
+  github-repo: ""
+  # 또는 직접 올린 안내 파일 주소: {"version": "1.2.0", "url": "https://.../Traces.jar", "sha256": "선택"}
+  # (이 값이 있으면 github-repo보다 먼저 씀)
+  manifest-url: ""
+  check-interval-minutes: 30
+  # true면 새 버전을 받은 뒤 서버에 아무도 없을 때(마지막 사람이 나가고 1분 뒤) 서버를 다시 켜서 바로 적용
+  # spigot.yml의 restart-script(또는 호스팅의 자동 재시작)가 있어야 다시 켜짐 — 없으면 꺼지기만 하니 주의
+  restart-when-empty: false

@@ -1,0 +1,18 @@
+name: Traces
+version: 1.2.0
+main: kr.traces.TracesPlugin
+description: 발자국과 시체를 남기는 플러그인 (발자국은 30분, 비가 오면 5분 안에 사라지고, 시체는 3시간 동안 해골이 되어 사라짐)
+api-version: '26.4'
+commands:
+  traces:
+    description: 흔적 플러그인 관리 명령
+    usage: /<command> [정보|시험시체|시간 <분>|업데이트|발자국지우기|다시읽기]
+    aliases: [흔적]
+    permission: traces.admin
+permissions:
+  traces.admin:
+    description: 흔적 관리 명령 사용
+    default: op
+  traces.loot:
+    description: 시체를 열어 물건을 가져가기
+    default: true
