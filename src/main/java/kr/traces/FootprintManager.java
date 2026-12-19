@@ -88,6 +88,63 @@ final class FootprintManager implements Listener {
         maxTotal = Math.max(10, c.getInt("footprints.max-total", 5000));
         viewRange = (float) Math.max(0.1, c.getDouble("footprints.view-range", 0.6));
         disabledWorlds = new HashSet<>(c.getStringList("footprints.disabled-worlds"));
+        glowEnabled = c.getBoolean("footprints.glow-in-dark", true);
+        glowRgb = parseRgb(c.getString("footprints.glow-color", "#C9D6E4"), 0xC9D6E4);
+        for (Footprint f : all) f.shownLight = -1; // 다음 틱에 새 설정으로 다시 칠함
+    }
+
+    private static int parseRgb(String s, int fallback) {
+        if (s == null) return fallback;
+        try {
+            return Integer.parseInt(s.trim().replace("#", ""), 16) & 0xFFFFFF;
+        } catch (NumberFormatException ex) {
+            return fallback;
+        }
+    }
+
+    // ---------------------------------------------------------------- 어둠 속 빛
+
+    /** 이 밝기(0~15) 이하부터 빛나기 시작해 */
+    private static final int GLOW_START_LIGHT = 7;
+    /** 이 밝기 이하에서 가장 밝게 빛남 */
+    private static final int GLOW_FULL_LIGHT = 2;
+    /** 가장 어두울 때 발자국이 받는 빛(0~15) — 횃불 옆 정도면 너무 밝아 '은은함'이 사라짐 */
+    private static final int GLOW_LIGHT = 9;
+    /** 가장 어두울 때 원래 색에서 빛 색으로 섞이는 정도 */
+    private static final float GLOW_MIX = 0.7f;
+
+    private boolean glowEnabled;
+    private int glowRgb;
+
+    /** 주변 밝기 → 어둠 정도 0(밝음) ~ 1(캄캄) */
+    private float darkness(int light) {
+        if (!glowEnabled || light >= GLOW_START_LIGHT) return 0f;
+        if (light <= GLOW_FULL_LIGHT) return 1f;
+        return (float) (GLOW_START_LIGHT - light) / (GLOW_START_LIGHT - GLOW_FULL_LIGHT);
+    }
+
+    /** 발자국 자리의 지금 밝기(해·달의 시간까지 반영한 값) */
+    private static int lightAt(World world, Footprint f) {
+        return world.getBlockAt((int) Math.floor(f.x), (int) Math.floor(f.y), (int) Math.floor(f.z)).getLightLevel();
+    }
+
+    /** 닳은 정도와 어둠에 맞춰 색·진하기·받는 빛을 칠한다 */
+    private void paint(TextDisplay td, Footprint f, int alpha, int light) {
+        float d = darkness(light);
+        int r = (f.rgb >> 16) & 0xFF, g = (f.rgb >> 8) & 0xFF, b = f.rgb & 0xFF;
+        if (d > 0f) {
+            float m = d * GLOW_MIX;
+            r = Math.round(r + (((glowRgb >> 16) & 0xFF) - r) * m);
+            g = Math.round(g + (((glowRgb >> 8) & 0xFF) - g) * m);
+            b = Math.round(b + ((glowRgb & 0xFF) - b) * m);
+            int lit = Math.max(light, Math.round(light + (GLOW_LIGHT - light) * d));
+            td.setBrightness(new Display.Brightness(lit, 0));
+        } else {
+            td.setBrightness(null);
+        }
+        td.setBackgroundColor(Color.fromARGB(alpha, r, g, b));
+        f.shownAlpha = alpha;
+        f.shownLight = light;
     }
 
     /** 발자국 하나. wear 0 = 갓 찍힘, 1 = 사라짐 */
@@ -102,6 +159,7 @@ final class FootprintManager implements Listener {
         double wear;
         TextDisplay entity;
         int shownAlpha = -1;
+        int shownLight = -1;
         boolean removed;
 
         Footprint(UUID world, double x, double y, double z, float angle, int rgb, int baseAlpha, UUID owner, boolean canGetWet, double wear) {
@@ -280,12 +338,13 @@ final class FootprintManager implements Listener {
     private void spawn(Footprint f, World world) {
         Location loc = new Location(world, f.x, f.y, f.z, 0f, 0f);
         int a = Math.max(0, f.alpha());
+        int light = lightAt(world, f);
         f.entity = world.spawn(loc, TextDisplay.class, td -> {
             td.setPersistent(false);
             plugin.tag(td, "footprint");
             td.text(Component.text(" "));
             td.setDefaultBackground(false);
-            td.setBackgroundColor(Color.fromARGB(a, (f.rgb >> 16) & 0xFF, (f.rgb >> 8) & 0xFF, f.rgb & 0xFF));
+            paint(td, f, a, light);
             td.setTextOpacity((byte) 0);
             td.setShadowed(false);
             td.setSeeThrough(false);
@@ -294,7 +353,6 @@ final class FootprintManager implements Listener {
             td.setShadowRadius(0f);
             td.setTransformation(flatTransform(f.angle));
         });
-        f.shownAlpha = a;
     }
 
     /** 세워진 글 사각형을 눕혀 발끝이 angle 방향을 보게 하고, 가운데를 엔티티 위치에 맞춘다. */
@@ -336,10 +394,8 @@ final class FootprintManager implements Listener {
                 if (spawns++ < MAX_SPAWNS_PER_TICK) spawn(f, world);
                 continue;
             }
-            if (Math.abs(a - f.shownAlpha) >= 2) {
-                f.entity.setBackgroundColor(Color.fromARGB(a, (f.rgb >> 16) & 0xFF, (f.rgb >> 8) & 0xFF, f.rgb & 0xFF));
-                f.shownAlpha = a;
-            }
+            int light = glowEnabled ? lightAt(world, f) : 15;
+            if (Math.abs(a - f.shownAlpha) >= 2 || light != f.shownLight) paint(f.entity, f, a, light);
         }
         for (Footprint f : gone) remove(f);
     }
