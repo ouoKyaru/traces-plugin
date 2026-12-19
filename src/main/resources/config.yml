@@ -2,8 +2,7 @@
 
 footprints:
   enabled: true
-  # 발자국 사이 거리(블록)
-  stride: 0.85
+  # 발자국은 다리가 앞으로 뻗어 땅을 딛는 순간마다 한 발씩 찍힘(점프 뒤 착지는 두 발)
   # 맑은 날 완전히 사라지기까지(분)
   fade-minutes: 30
   # 비(또는 눈)를 맞는 발자국이 완전히 사라지기까지(분) — 지붕 아래는 맑은 날과 같음
@@ -34,15 +33,13 @@ corpses:
   disabled-worlds: []
 
 update:
-  # 새 버전을 스스로 확인해 받아 둔다(plugins/update 폴더 → 서버를 다시 켜면 적용)
+  # 새 버전을 스스로 확인해 서버를 끄지 않고 바로 적용한다(plugins/Traces/modules 폴더의 모듈을 갈아 끼움)
   enabled: true
-  # GitHub 저장소 "주인/저장소" — 최신 릴리스의 태그(예: v1.2.0)를 버전으로 보고, 첨부한 .jar를 받음
-  # 비워 두면 공식 배포 저장소에서 받음
+  # GitHub 저장소 "주인/저장소". 비워 두면 공식 배포 저장소에서 받음
   github-repo: ""
-  # 또는 직접 올린 안내 파일 주소: {"version": "1.2.0", "url": "https://.../Traces.jar", "sha256": "선택"}
-  # (이 값이 있으면 github-repo보다 먼저 씀)
-  manifest-url: ""
-  check-interval-minutes: 30
-  # true면 새 버전을 받은 뒤 서버에 아무도 없을 때(마지막 사람이 나가고 1분 뒤) 서버를 다시 켜서 바로 적용
-  # spigot.yml의 restart-script(또는 호스팅의 자동 재시작)가 있어야 다시 켜짐 — 없으면 꺼지기만 하니 주의
+  # 몇 분마다 확인할지(1 이상)
+  check-minutes: 5
+  # 드물게 기본 파일(Traces.jar) 자체가 바뀌어야 할 때만 재시작이 필요함.
+  # true면 그때 서버에 아무도 없을 때(마지막 사람이 나가고 1분 뒤) 서버를 다시 켬
+  # (호스팅의 자동 재시작이나 spigot.yml의 restart-script가 있어야 다시 켜짐 — 없으면 꺼지기만 하니 주의)
   restart-when-empty: false
