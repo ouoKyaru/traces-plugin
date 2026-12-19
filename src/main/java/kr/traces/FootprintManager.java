@@ -19,7 +19,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
-import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.util.Transformation;
@@ -55,7 +54,7 @@ final class FootprintManager implements Listener {
     private static final float BG_CY = 5.5f / 40f;
     private static final float PRINT_W = 0.20f;   // 발자국 폭
     private static final float PRINT_L = 0.32f;   // 발자국 길이
-    private static final float SIDE_OFFSET = 0.13f; // 몸 가운데에서 왼발/오른발까지
+    private static final float SIDE_OFFSET = 0.12f; // 몸 가운데에서 왼발/오른발까지(다리 사이 4px)
     private static final float LIFT = 0.012f;     // 땅에 붙지 않게 살짝 띄움(깜빡임 방지)
     private static final int MAX_SPAWNS_PER_TICK = 300;
 
@@ -63,7 +62,6 @@ final class FootprintManager implements Listener {
     private final File file;
 
     private boolean enabled;
-    private double stride;
     private long fadeMillis;
     private long rainFadeMillis;
     private int maxPerPlayer;
@@ -84,7 +82,6 @@ final class FootprintManager implements Listener {
     void readConfig() {
         var c = plugin.getConfig();
         enabled = c.getBoolean("footprints.enabled", true);
-        stride = Math.max(0.3, c.getDouble("footprints.stride", 0.85));
         fadeMillis = (long) (Math.max(0.1, c.getDouble("footprints.fade-minutes", 30)) * 60_000L);
         rainFadeMillis = (long) (Math.max(0.1, c.getDouble("footprints.rain-fade-minutes", 5)) * 60_000L);
         maxPerPlayer = Math.max(10, c.getInt("footprints.max-per-player", 500));
@@ -117,13 +114,23 @@ final class FootprintManager implements Listener {
         }
     }
 
-    /** 걷는 사람마다 지난 위치와 걸은 거리 */
+    /**
+     * 걷는 사람마다 다리 흔들림을 게임 속 걷기 동작과 똑같이 따라 셈한다.
+     * (한 틱 움직인 거리 × 4를 1까지로 자른 값으로 속도를 0.4씩 따라가고, 그 속도만큼 위치가 쌓인다.
+     *  다리는 cos(위치 × 0.6662)로 흔들리므로 위치가 π/0.6662만큼 쌓일 때마다 한 발이 앞으로 뻗어 땅을 딛는다.)
+     */
     private static final class Walk {
-        double lastX, lastZ;
-        double distance;
-        boolean left;
         UUID world;
+        double lastX, lastY, lastZ;
+        double speed;      // 걷기 동작의 빠르기(0..1)
+        double position;   // 걷기 동작이 쌓인 양
+        long step;         // 지금까지 디딘 발 수
+        boolean wasOnGround = true;
+        int airTicks;
     }
+
+    private static final double STEP_PHASE = Math.PI / 0.6662; // 한 발 내딛는 동작 길이
+    private static final double LAND_FORWARD = 0.22;           // 딛는 발은 몸보다 조금 앞에 놓임
 
     int count() {
         return all.size();
@@ -131,48 +138,78 @@ final class FootprintManager implements Listener {
 
     // ---------------------------------------------------------------- 걷기
 
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onMove(PlayerMoveEvent e) {
-        if (!enabled || !e.hasChangedPosition()) return;
-        Player p = e.getPlayer();
-        Location to = e.getTo();
-        World world = to.getWorld();
-        Walk w = walks.computeIfAbsent(p.getUniqueId(), k -> new Walk());
-        if (w.world == null || !w.world.equals(world.getUID())) {
-            w.world = world.getUID();
-            w.lastX = to.getX();
-            w.lastZ = to.getZ();
-            w.distance = 0;
-            return;
-        }
-        double dx = to.getX() - w.lastX;
-        double dz = to.getZ() - w.lastZ;
-        double d = Math.sqrt(dx * dx + dz * dz);
-        if (d < 0.05) return;
-        w.lastX = to.getX();
-        w.lastZ = to.getZ();
-        if (d > 2.0 || !canLeavePrint(p, to)) { // 순간이동·비행·수영 등
-            w.distance = Math.min(w.distance, stride * 0.5);
-            return;
-        }
-        w.distance += d;
-        if (w.distance < stride) return;
-        w.distance -= stride;
-        if (w.distance > stride) w.distance = 0;
-        w.left = !w.left;
+    /** 매 틱: 다리가 앞으로 뻗어 땅을 딛는 순간에 그 발 자리에 발자국을 찍는다. */
+    void stepTick() {
+        if (!enabled) return;
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Location at = p.getLocation();
+            World world = at.getWorld();
+            Walk w = walks.computeIfAbsent(p.getUniqueId(), k -> new Walk());
+            if (w.world == null || !w.world.equals(world.getUID())) {
+                w.world = world.getUID();
+                w.lastX = at.getX();
+                w.lastY = at.getY();
+                w.lastZ = at.getZ();
+                w.speed = 0;
+                continue;
+            }
+            double dx = at.getX() - w.lastX, dz = at.getZ() - w.lastZ;
+            double fell = w.lastY - at.getY();
+            w.lastX = at.getX();
+            w.lastY = at.getY();
+            w.lastZ = at.getZ();
+            double d = Math.sqrt(dx * dx + dz * dz);
+            if (d > 2.0) { // 순간이동
+                w.speed = 0;
+                continue;
+            }
+            w.speed += (Math.min(d * 4.0, 1.0) - w.speed) * 0.4;
+            w.position += w.speed;
 
-        double nx = dx / d, nz = dz / d;
-        double side = w.left ? SIDE_OFFSET : -SIDE_OFFSET;
-        double px = to.getX() + nz * side;
-        double pz = to.getZ() - nx * side;
-        place(p, world, px, to.getY(), pz, nx, nz);
+            boolean grounded = isGrounded(p);
+            boolean onGround = grounded && canLeavePrint(p, at);
+            float bodyYaw = p.getBodyYaw();
+
+            // 점프·낙하 뒤 착지: 두 발이 함께 찍힘
+            if (onGround && !w.wasOnGround && w.airTicks >= 4 && fell > 0) {
+                printFoot(p, world, at, bodyYaw, dx, dz, d, true, 0.0);
+                printFoot(p, world, at, bodyYaw, dx, dz, d, false, 0.0);
+                w.step = (long) Math.floor(w.position / STEP_PHASE);
+            }
+            w.airTicks = grounded ? 0 : w.airTicks + 1;
+            w.wasOnGround = grounded;
+
+            long step = (long) Math.floor(w.position / STEP_PHASE);
+            if (step == w.step) continue;
+            w.step = step;
+            if (!onGround || w.speed < 0.08 || d < 0.01) continue;
+            // 짝수 걸음 = 왼발이 앞으로 뻗음, 홀수 걸음 = 오른발
+            printFoot(p, world, at, bodyYaw, dx, dz, d, (step & 1L) == 0L, LAND_FORWARD);
+        }
     }
 
     @SuppressWarnings("deprecation")
+    private static boolean isGrounded(Player p) {
+        return p.isOnGround();
+    }
+
+    /** 몸이 향한 쪽으로 발끝을 두고, 왼발/오른발 자리에 찍는다. forward만큼 움직이는 쪽으로 앞에 놓는다. */
+    private void printFoot(Player p, World world, Location at, float bodyYaw, double dx, double dz, double d,
+                           boolean left, double forward) {
+        double yaw = Math.toRadians(bodyYaw);
+        double fx = -Math.sin(yaw), fz = Math.cos(yaw);      // 몸이 향한 쪽
+        double lx = Math.cos(yaw), lz = Math.sin(yaw);       // 몸의 왼쪽
+        double side = left ? SIDE_OFFSET : -SIDE_OFFSET;
+        double mx = d > 1e-4 ? dx / d : 0, mz = d > 1e-4 ? dz / d : 0; // 움직이는 쪽
+        double px = at.getX() + lx * side + mx * forward;
+        double pz = at.getZ() + lz * side + mz * forward;
+        place(p, world, px, at.getY(), pz, fx, fz);
+    }
+
     private boolean canLeavePrint(Player p, Location to) {
         if (disabledWorlds.contains(to.getWorld().getName())) return false;
         if (p.getGameMode() == GameMode.SPECTATOR) return false;
-        if (!p.isOnGround() || p.isFlying() || p.isGliding() || p.isSwimming() || p.isInsideVehicle() || p.isRiptiding()) return false;
+        if (p.isFlying() || p.isGliding() || p.isSwimming() || p.isInsideVehicle() || p.isRiptiding()) return false;
         Block feet = to.getBlock();
         if (feet.isLiquid() || isWaterlogged(feet.getBlockData())) return false;
         return true;

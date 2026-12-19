@@ -379,7 +379,7 @@ final class CorpseManager implements Listener {
     private void changed(Corpse c) {
         dirty = true;
         // 갑옷·손에 든 것을 가져가면 시체 겉모습도 바뀐다(다음 틱에 반영)
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        Bukkit.getScheduler().runTask(plugin.host(), () -> {
             if (corpses.containsKey(c.id)) c.applyEquipment(stageOf(c));
         });
     }
