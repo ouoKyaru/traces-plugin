@@ -15,6 +15,10 @@ footprints:
   view-range: 0.6
   # 발자국을 남기지 않을 세계
   disabled-worlds: []
+  # 주변이 어두우면(밤 · 동굴) 발자국이 은은하게 빛나 보임. 어두울수록 조금 더 밝게
+  glow-in-dark: true
+  # 어둠 속에서 비치는 빛의 색
+  glow-color: "#C9D6E4"
 
 corpses:
   enabled: true
